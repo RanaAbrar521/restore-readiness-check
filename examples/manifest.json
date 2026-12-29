@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "algorithm": "sha256",
+  "files": [
+    {
+      "path": "README.txt",
+      "size": 78,
+      "sha256": "ea77c9dcdc914e6351aacbf7f8be9b96f74d987db569bba5236c7795999a9686"
+    },
+    {
+      "path": "records/inventory.csv",
+      "size": 83,
+      "sha256": "942a4a2eea26b8b781dc3e5c623780d4613e6b328c97f2b35cba4a693bb0a31b"
+    },
+    {
+      "path": "service-config.json",
+      "size": 122,
+      "sha256": "5e341bae3f1f2cbe345670fe93045eb60a1a3b7d389efd60badeb7aff96ed9cd"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "service": "synthetic-inventory-demo",
+  "environment": "recovery-drill",
+  "records_file": "records/inventory.csv"
+}
