@@ -7,6 +7,7 @@ This module neither restores files nor writes to the directory it inspects.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -175,6 +176,34 @@ def validate_manifest(document: Any) -> dict[str, Any]:
         if any("/".join(parts[:length]) in paths for length in range(1, len(parts))):
             raise ValidationError(f"Manifest path conflicts with a file parent: {path}")
     return {"schema_version": SCHEMA_VERSION, "algorithm": "sha256", "files": sorted(clean, key=lambda item: item["path"])}
+
+
+def serialize_manifest(document: Any) -> str:
+    """Encode a validated manifest that fits the reader's UTF-8 byte limit.
+
+    Account for encoded bytes as JSON chunks are produced, including the final
+    newline. A size failure returns no partial text for the CLI to publish.
+    """
+    manifest = validate_manifest(document)
+    encoder = json.JSONEncoder(indent=2, ensure_ascii=False, allow_nan=False)
+    # Reserve the single-byte newline before accepting any JSON content.
+    byte_count = 1
+    try:
+        with io.StringIO() as stream:
+            for chunk in encoder.iterencode(manifest):
+                byte_count += len(chunk.encode("utf-8"))
+                if byte_count > MAX_MANIFEST_BYTES:
+                    raise ValidationError(
+                        f"Serialized manifest exceeds the {MAX_MANIFEST_BYTES:,}-byte limit; "
+                        "choose a smaller directory scope. No manifest was written."
+                    )
+                stream.write(chunk)
+            stream.write("\n")
+            return stream.getvalue()
+    except ValidationError:
+        raise
+    except (UnicodeError, ValueError) as exc:
+        raise ValidationError("Cannot serialize a valid UTF-8 JSON manifest.") from exc
 
 
 def load_manifest(path: str | Path) -> dict[str, Any]:

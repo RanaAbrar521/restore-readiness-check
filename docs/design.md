@@ -22,17 +22,21 @@ Comparison does not open paths from the manifest. Instead, the scanner produces 
 
 Manifests contain no original absolute paths or generated timestamps. Two unchanged scans therefore serialize identically. The backup system should retain snapshot identifiers, creation time, retention policy, and the origin of the trusted reference.
 
+Manifest creation and loading share the same 32 MiB limit. `serialize_manifest` validates the document and incrementally encodes its JSON while counting UTF-8 bytes, reserving one byte for the final newline. It rejects oversized output before returning a complete string for publication. Counting encoded bytes matters for non-ASCII paths, which can occupy several bytes per character. Normal manifests keep the existing JSON formatting.
+
 ## Reports and outputs
 
 The JSON report retains both expected and actual hashes for modified files. Markdown is a readable summary and escapes paths before inserting them into a table.
 
 Output paths must be outside the inspected root and must not replace an input manifest. Existing paths are rejected. A complete temporary file is written with private permissions in the output directory, flushed, then linked into place without clobbering any existing filename. Temporary artifacts are cleaned up on normal error paths.
 
+The manifest size check finishes before any temporary output is created. If it fails, the CLI returns `2` and leaves no new manifest. JSON and Markdown verification reports use their existing formatting functions and are not subject to the manifest-file size limit.
+
 Output directories, like the input snapshot, must be trusted and stable during the run. Output path containment checks are not a sandbox against an administrator who concurrently moves directories or mount points.
 
 ## Resource model
 
-The implementation stores relative names, sizes, and digests in memory, and streams file contents. Each file is read once per scan. Results are sorted for deterministic reports. The limits are 100,000 regular files and a 32 MiB manifest. Deep directory nesting may reach Python's recursion limit and results in a scan error, never a successful partial result.
+The implementation stores relative names, sizes, and digests in memory, and streams file contents. Each file is read once per scan. Results are sorted for deterministic reports. The limits are 100,000 regular files and a 32 MiB manifest, enforced for both input and generated files. Serialization occurs after the scan; its byte budget does not bound the total memory used by the file inventory or the number of bytes read from source files. Deep directory nesting may reach Python's recursion limit and results in a scan error, never a successful partial result.
 
 Hard-linked files are checked once per relative path. Mount points are traversed. The caller controls scope by choosing a prepared restore directory. There are no implicit filters that could hide missed data.
 

@@ -8,7 +8,7 @@ Environment: Python 3.12 on Linux.
 python3 -m unittest discover -s tests -v
 ```
 
-Result: 34 tests passed. The suite covers real file content comparisons and command-line behavior, including separate-process module invocation and oversized JSON integer rejection.
+Result for version 0.1.1: 42 tests passed. The suite covers real file content comparisons and command-line behavior, including separate-process module invocation, oversized JSON integer rejection, and manifest writer/reader size boundaries.
 
 The package was also built and installed into an isolated target directory using existing local build tooling. Its installed console entry point was checked outside the source directory.
 
@@ -26,6 +26,22 @@ The package was also built and installed into an isolated target directory using
 | Output inside the inspected tree | Rejected before writing |
 | Output file created after initial path check | Existing content retained; new output rejected |
 | Markdown path containing markup | Escaped |
+| Manifest exactly at its UTF-8 byte limit | Created and loaded successfully |
+| Manifest one byte over the limit, including its final newline | Rejected |
+| Non-ASCII filename with more UTF-8 bytes than characters | Limit applied to bytes |
+| Oversized generated manifest | Exit 2; no output or temporary file created |
+| Existing output during rejected creation | Existing content retained |
+| JSON verification report larger than the manifest cap | Report still created successfully |
+
+## Manifest-size regression
+
+Previously, creation could report success for a manifest exceeding the loader's 32 MiB limit. A small reproduction reduced the shared limit to 128 bytes, then created a 221-byte manifest from a synthetic directory: creation returned `0`, but the loader rejected that file. The updated CLI returns `2` before writing it.
+
+The eight focused regression tests use reduced limits to exercise exact boundaries without generating large fixtures. They cover the trailing newline and multibyte filenames, compare accepted output with the previous JSON formatting, and load accepted files through the actual manifest reader. The limit remains 32 MiB in the shipped code.
+
+```bash
+python3 -m unittest tests.test_manifest_limits -v
+```
 
 ## Reproduce the sample
 

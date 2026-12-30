@@ -19,6 +19,7 @@ The result is an input to an administrator's recovery decision. Application star
 - Reports matched, missing, modified, and unexpected files with useful exit codes.
 - Rejects malformed manifests, duplicate entries, unsafe relative paths, symlinks, and special files.
 - Detects common file or directory changes during a scan and fails instead of silently producing a partial result.
+- Enforces the same 32 MiB UTF-8 size limit when creating and loading manifests, including the final newline.
 - Creates reports outside the inspected directory and refuses to overwrite existing output.
 
 Initial support: Linux with Python 3.11 or newer. The test suite was executed locally on Python 3.12. The GitHub workflow is configured for Python 3.11, 3.12, and 3.13 on Ubuntu; the Actions page is the source for actual hosted run status. Windows is not supported by this release.
@@ -85,6 +86,8 @@ python3 -m restore_readiness_check verify /mnt/restored-snapshot \
 
 Use a new output filename for each run. The tool never repairs, deletes, renames, encrypts, or restores the inspected files. Normal filesystem reads may update access times according to mount settings.
 
+If a generated manifest would exceed 32 MiB, creation exits with code `2` and leaves no new output file. Divide a large recovery drill into smaller directory scopes and retain one trusted manifest per scope. The limit counts the serialized UTF-8 bytes, so long paths and non-ASCII filenames can increase the manifest size even when the files themselves are small. The output cap applies to manifests; JSON and Markdown difference reports retain their existing behavior.
+
 ### Exit codes
 
 | Code | Meaning | Automation response |
@@ -133,7 +136,7 @@ The scanner opens directories by file descriptor and opens children relative to 
 - A manifest is a trusted reference, not a signed proof. An altered manifest can make altered files look expected. Protect it separately using your established backup and access controls.
 - A scan is not an atomic filesystem snapshot. Change checks catch ordinary concurrent modifications, but cannot prove a consistent point in time or protect against a privileged local attacker. Use stable read-only snapshots.
 - Only regular file bytes, sizes, and relative names are checked. Empty directories, ownership, ACLs, timestamps, extended attributes, and hard-link relationships are outside scope.
-- Every file is read, including unexpected files. Scans therefore need time proportional to the bytes present. This release caps manifests at 32 MiB and scans at 100,000 regular files.
+- Every file is read, including unexpected files. Scans therefore need time proportional to the bytes present. This release caps both loaded and generated manifest files at 32 MiB and scans at 100,000 regular files. The byte limit is checked during serialization after scanning; it is not a limit on scanned file contents or total process memory.
 - Mount points below the selected directory are traversed. Select a prepared restore mount with the intended scope.
 - Linux is the supported platform for this first release. Network filesystems and other operating systems have not been validated.
 - The sample demonstrates functional behavior. It is not a production deployment, incident investigation, performance benchmark, or recovery certification.
@@ -144,7 +147,7 @@ The scanner opens directories by file descriptor and opens children relative to 
 python3 -m unittest discover -s tests -v
 ```
 
-Tests exercise actual temporary files, same-size content changes, file deletion, malformed manifests, symlinks, FIFOs, concurrent-change detection, output containment, CLI return codes, and Markdown escaping. The suite also runs the module entry point in a separate process. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Tests exercise actual temporary files, same-size content changes, file deletion, malformed manifests, symlinks, FIFOs, concurrent-change detection, output containment, CLI return codes, and Markdown escaping. Manifest serialization tests cover exact byte boundaries, the trailing newline, Unicode filenames, loader round trips, and rejected writes that leave no partial output. The suite also runs the module entry point in a separate process. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 ## Project context
 

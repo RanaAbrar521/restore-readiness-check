@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 import sys
 
-from .core import ValidationError, load_manifest, scan_directory, verify_directory
+from .core import ValidationError, load_manifest, scan_directory, serialize_manifest, verify_directory
 from .reporting import json_text, markdown_report, validate_output_path, write_new_output
 
 
@@ -26,9 +26,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "manifest":
             output = validate_output_path(args.out, args.directory)
             document = scan_directory(args.directory)
-            # Recheck after scanning in case the output path changed.
+            text = serialize_manifest(document)
+            # Recheck after scanning and serialization in case the output path changed.
             output = validate_output_path(output, args.directory)
-            write_new_output(output, json_text(document))
+            write_new_output(output, text)
             print(f"Recorded {len(document['files'])} files in {output}")
             return 0
         protected = [args.manifest]
